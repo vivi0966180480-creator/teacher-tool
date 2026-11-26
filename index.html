@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教師點名 & 分組工具</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#4f46e5;--primary-light:#818cf8;--primary-dark:#3730a3;
+  --accent:#f59e0b;--accent-light:#fbbf24;
+  --bg:#f8fafc;--surface:#fff;--surface-alt:#f1f5f9;
+  --text:#1e293b;--text-secondary:#64748b;--text-light:#94a3b8;
+  --border:#e2e8f0;--danger:#ef4444;--success:#22c55e;
+  --radius:12px;--shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-lg:0 10px 25px rgba(0,0,0,.1);
+}
+body{font-family:'Segoe UI','Noto Sans TC',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+button{cursor:pointer;font-family:inherit}
+
+/* ── Header ── */
+.header{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;padding:20px 24px;text-align:center}
+.header h1{font-size:1.6rem;font-weight:700;letter-spacing:.5px}
+.header p{font-size:.9rem;opacity:.85;margin-top:4px}
+
+/* ── Layout ── */
+.container{max-width:1100px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+
+/* ── Card ── */
+.card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.card-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.05rem}
+.card-header .icon{font-size:1.3rem}
+.card-body{padding:20px}
+
+/* ── Name Input Panel ── */
+.input-section{margin-bottom:16px}
+.input-section label{display:block;font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:6px}
+textarea{width:100%;height:110px;border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-size:.9rem;resize:vertical;font-family:inherit;transition:border-color .2s}
+textarea:focus{outline:none;border-color:var(--primary-light)}
+.file-upload{position:relative;display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.file-upload input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;font-size:.88rem;font-weight:600;border:none;transition:all .15s}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-dark)}
+.btn-secondary{background:var(--surface-alt);color:var(--text);border:1.5px solid var(--border)}.btn-secondary:hover{background:var(--border)}
+.btn-accent{background:var(--accent);color:#fff}.btn-accent:hover{background:#d97706}
+.btn-danger{background:var(--danger);color:#fff}.btn-danger:hover{background:#dc2626}
+.btn-success{background:var(--success);color:#fff}.btn-success:hover{background:#16a34a}
+.btn-sm{padding:6px 12px;font-size:.8rem}
+.btn-block{width:100%;justify-content:center}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* ── Name List ── */
+.name-list-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.name-list-header .count{font-size:.85rem;color:var(--text-secondary)}
+.name-tags{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow-y:auto;padding:4px 0}
+.name-tag{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:20px;font-size:.82rem;background:var(--surface-alt);border:1px solid var(--border);transition:all .15s}
+.name-tag.duplicate{background:#fef2f2;border-color:#fca5a5;color:var(--danger)}
+.name-tag .remove{font-size:.7rem;cursor:pointer;opacity:.5;margin-left:2px}.name-tag .remove:hover{opacity:1}
+.empty-state{text-align:center;padding:30px 10px;color:var(--text-light);font-size:.9rem}
+
+/* ── Tabs ── */
+.tabs{display:flex;border-bottom:2px solid var(--border);margin-bottom:0}
+.tab{flex:1;padding:14px;text-align:center;font-weight:600;font-size:.95rem;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .15s;color:var(--text-secondary)}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tab-panel{display:none;padding:24px 20px}
+.tab-panel.active{display:block}
+
+/* ── Random Picker ── */
+.picker-display{text-align:center;padding:20px 0}
+.picker-name{font-size:3rem;font-weight:800;min-height:80px;display:flex;align-items:center;justify-content:center;color:var(--primary);transition:all .15s;line-height:1.2}
+.picker-name.rolling{animation:textPulse .12s infinite alternate}
+@keyframes textPulse{from{transform:scale(1);opacity:1}to{transform:scale(1.04);opacity:.7}}
+.picker-name.revealed{animation:revealBounce .5s ease-out;color:var(--accent)}
+@keyframes revealBounce{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.picker-settings{display:flex;align-items:center;justify-content:center;gap:20px;margin:16px 0;flex-wrap:wrap}
+.picker-settings label{display:flex;align-items:center;gap:6px;font-size:.88rem;cursor:pointer}
+.picker-history{margin-top:16px}
+.picker-history h4{font-size:.85rem;color:var(--text-secondary);margin-bottom:8px}
+.history-tags{display:flex;flex-wrap:wrap;gap:6px}
+.history-tag{padding:4px 12px;border-radius:16px;font-size:.8rem;background:linear-gradient(135deg,var(--primary),var(--primary-light));color:#fff}
+
+/* ── Grouping ── */
+.group-settings{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.group-settings label{font-size:.9rem;font-weight:600}
+.group-settings input[type=number]{width:70px;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:.95rem;text-align:center}
+.group-settings input[type=number]:focus{outline:none;border-color:var(--primary-light)}
+.groups-container{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.group-card{border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);animation:groupIn .4s ease-out backwards}
+@keyframes groupIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.group-card-header{padding:10px 16px;color:#fff;font-weight:700;font-size:.95rem}
+.group-card-body{padding:12px 16px;background:var(--surface)}
+.group-card-body li{padding:5px 0;font-size:.9rem;border-bottom:1px solid var(--border);list-style:none}
+.group-card-body li:last-child{border-bottom:none}
+.group-colors{--g1:#4f46e5;--g2:#0891b2;--g3:#059669;--g4:#d97706;--g5:#dc2626;--g6:#7c3aed;--g7:#be185d;--g8:#0d9488;--g9:#ca8a04;--g10:#6366f1}
+
+/* ── Confetti ── */
+.confetti-container{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999}
+.confetti{position:absolute;width:10px;height:10px;border-radius:2px;animation:confettiFall 1.5s ease-out forwards}
+@keyframes confettiFall{
+  0%{transform:translateY(-10px) rotate(0deg);opacity:1}
+  100%{transform:translateY(100vh) rotate(720deg);opacity:0}
+}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#1e293b;color:#fff;padding:12px 24px;border-radius:10px;font-size:.9rem;opacity:0;transition:all .3s ease;z-index:999;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── Modal ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.show{opacity:1;pointer-events:auto}
+.modal{background:var(--surface);border-radius:var(--radius);padding:28px;max-width:420px;width:90%;box-shadow:var(--shadow-lg);transform:scale(.9);transition:transform .2s}
+.modal-overlay.show .modal{transform:scale(1)}
+.modal h3{margin-bottom:12px;font-size:1.1rem}
+.modal p{font-size:.9rem;color:var(--text-secondary);margin-bottom:20px;line-height:1.6}
+.modal .btn-group{justify-content:flex-end}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🎓 教師點名 & 分組工具</h1>
+  <p>匯入名單 → 隨機抽人 / 自動分組，簡單好用</p>
+</div>
+
+<div class="container">
+<div class="grid">
+
+<!-- ══ Left: Name Input ══ -->
+<div class="card">
+  <div class="card-header"><span class="icon">📋</span> 學生名單</div>
+  <div class="card-body">
+
+    <div class="input-section">
+      <label>上傳 CSV 檔案</label>
+      <div class="file-upload">
+        <button class="btn btn-secondary btn-block" id="uploadBtn">📁 選擇 CSV 檔案</button>
+        <input type="file" id="csvFile" accept=".csv,.txt">
+      </div>
+    </div>
+
+    <div class="input-section">
+      <label>或直接貼上姓名（每行一位）</label>
+      <textarea id="nameInput" placeholder="王小明&#10;李小華&#10;張大偉&#10;..."></textarea>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="loadNames()">✅ 載入名單</button>
+      <button class="btn btn-accent" onclick="loadDemo()">🎮 模擬名單</button>
+      <button class="btn btn-secondary" onclick="clearAll()">🗑️ 清空</button>
+    </div>
+
+    <div style="margin-top:20px">
+      <div class="name-list-header">
+        <span style="font-weight:600">目前名單</span>
+        <span class="count" id="nameCount">0 人</span>
+      </div>
+      <div id="dupWarning" style="display:none;margin-bottom:8px">
+        <span style="color:var(--danger);font-size:.83rem">⚠️ 偵測到重複姓名</span>
+        <button class="btn btn-danger btn-sm" style="margin-left:8px" onclick="removeDuplicates()">一鍵移除重複</button>
+      </div>
+      <div id="nameList" class="name-tags">
+        <div class="empty-state">尚未載入名單<br>試試「模擬名單」快速體驗 👆</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Right: Functions ══ -->
+<div class="card">
+  <div class="tabs">
+    <div class="tab active" data-tab="picker" onclick="switchTab('picker')">🎲 隨機點名</div>
+    <div class="tab" data-tab="grouping" onclick="switchTab('grouping')">👥 自動分組</div>
+  </div>
+
+  <!-- Random Picker -->
+  <div class="tab-panel active" id="panel-picker">
+    <div class="picker-display">
+      <div class="picker-name" id="pickerDisplay">點擊下方按鈕開始</div>
+    </div>
+    <div class="picker-settings">
+      <label><input type="checkbox" id="allowRepeat"> 允許重複抽取</label>
+      <label><input type="checkbox" id="soundToggle" checked> 音效</label>
+    </div>
+    <div style="text-align:center">
+      <button class="btn btn-primary" style="font-size:1.1rem;padding:14px 48px" onclick="startPick()">🎲 抽一位！</button>
+      <button class="btn btn-secondary" style="margin-left:8px" onclick="resetPicker()">🔄 重置紀錄</button>
+    </div>
+    <div class="picker-history" id="historySection" style="display:none">
+      <h4>📌 已抽出（<span id="historyCount">0</span>）</h4>
+      <div class="history-tags" id="historyTags"></div>
+    </div>
+  </div>
+
+  <!-- Grouping -->
+  <div class="tab-panel" id="panel-grouping">
+    <div class="group-settings">
+      <label for="groupSize">每組人數：</label>
+      <input type="number" id="groupSize" value="4" min="2" max="20">
+      <button class="btn btn-primary" onclick="doGrouping()">👥 開始分組</button>
+      <button class="btn btn-success" id="downloadCsvBtn" style="display:none" onclick="downloadGroupCSV()">📥 下載 CSV</button>
+    </div>
+    <div id="groupsContainer" class="groups-container">
+      <div class="empty-state" style="grid-column:1/-1">設定每組人數後按下「開始分組」</div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Duplicate Modal -->
+<div class="modal-overlay" id="dupModal">
+  <div class="modal">
+    <h3>⚠️ 發現重複姓名</h3>
+    <p id="dupModalText"></p>
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="closeDupModal()">保留重複</button>
+      <button class="btn btn-danger" onclick="removeDuplicates();closeDupModal()">移除重複</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  State
+// ══════════════════════════════════════
+let names = [];
+let pickedHistory = [];
+let currentGroups = [];
+
+// ══════════════════════════════════════
+//  Audio (Web Audio API — no files needed)
+// ══════════════════════════════════════
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function getAudioCtx(){ if(!audioCtx) audioCtx = new AudioCtx(); return audioCtx; }
+
+function playTick(){
+  if(!document.getElementById('soundToggle').checked) return;
+  const ctx = getAudioCtx(), o = ctx.createOscillator(), g = ctx.createGain();
+  o.connect(g); g.connect(ctx.destination);
+  o.frequency.value = 800 + Math.random()*600;
+  o.type = 'sine';
+  g.gain.setValueAtTime(0.08, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+  o.start(); o.stop(ctx.currentTime + 0.06);
+}
+
+function playReveal(){
+  if(!document.getElementById('soundToggle').checked) return;
+  const ctx = getAudioCtx();
+  [523.25, 659.25, 783.99].forEach((freq, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = freq; o.type = 'sine';
+    const t = ctx.currentTime + i * 0.1;
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.start(t); o.stop(t + 0.3);
+  });
+}
+
+function playGroupSound(){
+  if(!document.getElementById('soundToggle').checked) return;
+  const ctx = getAudioCtx();
+  [392, 523.25, 659.25, 783.99].forEach((freq, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = freq; o.type = 'triangle';
+    const t = ctx.currentTime + i * 0.08;
+    g.gain.setValueAtTime(0.1, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.start(t); o.stop(t + 0.25);
+  });
+}
+
+// ══════════════════════════════════════
+//  Demo Data
+// ══════════════════════════════════════
+const DEMO_NAMES = [
+  '王小明','李小華','張大偉','陳美玲','林志豪',
+  '黃雅琪','吳建宏','劉佳穎','楊宗翰','蔡宜蓁',
+  '許哲維','鄭雅文','謝明軒','洪佩珊','曾冠宇',
+  '蕭淑芬','盧柏翰','趙怡君','周俊傑','廖心怡',
+  '江宗霖','何佳蓉','呂家豪','羅雅萍','葉承翰',
+  '簡宛婷','鍾育誠','田曉彤','范振宇','石雅婷'
+];
+
+function loadDemo(){
+  document.getElementById('nameInput').value = DEMO_NAMES.join('\n');
+  loadNames();
+  showToast('✅ 已載入 30 位模擬學生名單');
+}
+
+// ══════════════════════════════════════
+//  Name Management
+// ══════════════════════════════════════
+function loadNames(){
+  const raw = document.getElementById('nameInput').value.trim();
+  if(!raw){ showToast('⚠️ 請先輸入或上傳名單'); return; }
+  const parsed = raw.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
+  if(parsed.length === 0){ showToast('⚠️ 未偵測到有效姓名'); return; }
+  names = parsed;
+  pickedHistory = [];
+  renderNameList();
+
+  // Check duplicates
+  const seen = new Set(), dups = new Set();
+  parsed.forEach(n=>{ if(seen.has(n)) dups.add(n); seen.add(n); });
+  if(dups.size > 0){
+    document.getElementById('dupModalText').textContent =
+      `以下姓名出現重複：${[...dups].join('、')}。是否要移除重複項目？（僅保留一筆）`;
+    document.getElementById('dupModal').classList.add('show');
+  }
+}
+
+function renderNameList(){
+  const container = document.getElementById('nameList');
+  const countEl = document.getElementById('nameCount');
+  const dupWarn = document.getElementById('dupWarning');
+
+  if(names.length === 0){
+    container.innerHTML = '<div class="empty-state">尚未載入名單<br>試試「模擬名單」快速體驗 👆</div>';
+    countEl.textContent = '0 人';
+    dupWarn.style.display = 'none';
+    return;
+  }
+
+  // Find duplicates
+  const freq = {};
+  names.forEach(n=>{ freq[n] = (freq[n]||0)+1; });
+  const hasDup = Object.values(freq).some(v=>v>1);
+  dupWarn.style.display = hasDup ? 'flex' : 'none';
+
+  container.innerHTML = names.map((n,i) => {
+    const isDup = freq[n] > 1;
+    return `<span class="name-tag${isDup?' duplicate':''}" title="${isDup?'重複姓名':''}">${n}<span class="remove" onclick="removeName(${i})">✕</span></span>`;
+  }).join('');
+  countEl.textContent = `${names.length} 人`;
+}
+
+function removeName(idx){
+  names.splice(idx, 1);
+  renderNameList();
+}
+
+function removeDuplicates(){
+  const seen = new Set(), unique = [];
+  names.forEach(n=>{ if(!seen.has(n)){ seen.add(n); unique.push(n); }});
+  const removed = names.length - unique.length;
+  names = unique;
+  renderNameList();
+  showToast(`✅ 已移除 ${removed} 筆重複姓名`);
+}
+
+function clearAll(){
+  names = [];
+  pickedHistory = [];
+  currentGroups = [];
+  document.getElementById('nameInput').value = '';
+  document.getElementById('pickerDisplay').textContent = '點擊下方按鈕開始';
+  document.getElementById('pickerDisplay').className = 'picker-name';
+  document.getElementById('historySection').style.display = 'none';
+  document.getElementById('historyTags').innerHTML = '';
+  document.getElementById('groupsContainer').innerHTML = '<div class="empty-state" style="grid-column:1/-1">設定每組人數後按下「開始分組」</div>';
+  document.getElementById('downloadCsvBtn').style.display = 'none';
+  renderNameList();
+}
+
+function closeDupModal(){ document.getElementById('dupModal').classList.remove('show'); }
+
+// ── CSV Upload ──
+document.getElementById('csvFile').addEventListener('change', function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    document.getElementById('nameInput').value = ev.target.result;
+    loadNames();
+    showToast('✅ CSV 檔案已載入');
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// ══════════════════════════════════════
+//  Tabs
+// ══════════════════════════════════════
+function switchTab(tabName){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tabName));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p.id===`panel-${tabName}`));
+}
+
+// ══════════════════════════════════════
+//  Random Picker
+// ══════════════════════════════════════
+let isRolling = false;
+
+function startPick(){
+  if(isRolling) return;
+  if(names.length === 0){ showToast('⚠️ 請先載入名單'); return; }
+
+  const allowRepeat = document.getElementById('allowRepeat').checked;
+  const available = allowRepeat ? names : names.filter(n => !pickedHistory.includes(n));
+
+  if(available.length === 0){
+    showToast('⚠️ 所有學生都已抽過！可勾選「允許重複」或重置紀錄');
+    return;
+  }
+
+  isRolling = true;
+  const display = document.getElementById('pickerDisplay');
+  display.className = 'picker-name rolling';
+
+  let count = 0;
+  const totalTicks = 20 + Math.floor(Math.random() * 10);
+  const baseInterval = 50;
+
+  function tick(){
+    const randomName = available[Math.floor(Math.random() * available.length)];
+    display.textContent = randomName;
+    playTick();
+    count++;
+
+    if(count < totalTicks){
+      // Slow down gradually
+      const delay = baseInterval + Math.pow(count / totalTicks, 2) * 200;
+      setTimeout(tick, delay);
+    } else {
+      // Final pick
+      const picked = available[Math.floor(Math.random() * available.length)];
+      display.textContent = picked;
+      display.className = 'picker-name revealed';
+      playReveal();
+      spawnConfetti();
+
+      pickedHistory.push(picked);
+      renderHistory();
+      isRolling = false;
+    }
+  }
+  tick();
+}
+
+function resetPicker(){
+  pickedHistory = [];
+  document.getElementById('pickerDisplay').textContent = '點擊下方按鈕開始';
+  document.getElementById('pickerDisplay').className = 'picker-name';
+  document.getElementById('historySection').style.display = 'none';
+  document.getElementById('historyTags').innerHTML = '';
+  showToast('🔄 已重置抽取紀錄');
+}
+
+function renderHistory(){
+  const section = document.getElementById('historySection');
+  const tags = document.getElementById('historyTags');
+  const count = document.getElementById('historyCount');
+  if(pickedHistory.length === 0){ section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  count.textContent = pickedHistory.length;
+  tags.innerHTML = pickedHistory.map(n=>`<span class="history-tag">${n}</span>`).join('');
+}
+
+// ══════════════════════════════════════
+//  Confetti
+// ══════════════════════════════════════
+function spawnConfetti(){
+  const container = document.createElement('div');
+  container.className = 'confetti-container';
+  document.body.appendChild(container);
+  const colors = ['#4f46e5','#f59e0b','#22c55e','#ef4444','#ec4899','#06b6d4','#8b5cf6'];
+  for(let i = 0; i < 40; i++){
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random()*100 + '%';
+    c.style.background = colors[Math.floor(Math.random()*colors.length)];
+    c.style.animationDelay = Math.random()*0.5 + 's';
+    c.style.animationDuration = (1 + Math.random()) + 's';
+    c.style.width = (6 + Math.random()*8) + 'px';
+    c.style.height = (6 + Math.random()*8) + 'px';
+    container.appendChild(c);
+  }
+  setTimeout(()=>container.remove(), 2500);
+}
+
+// ══════════════════════════════════════
+//  Auto Grouping
+// ══════════════════════════════════════
+const GROUP_COLORS = ['#4f46e5','#0891b2','#059669','#d97706','#dc2626','#7c3aed','#be185d','#0d9488','#ca8a04','#6366f1','#64748b','#c026d3'];
+
+function doGrouping(){
+  if(names.length === 0){ showToast('⚠️ 請先載入名單'); return; }
+  const size = parseInt(document.getElementById('groupSize').value) || 4;
+  if(size < 2){ showToast('⚠️ 每組至少 2 人'); return; }
+  if(size > names.length){ showToast(`⚠️ 每組人數不能超過總人數 (${names.length})`); return; }
+
+  // Shuffle
+  const shuffled = [...names].sort(() => Math.random() - 0.5);
+  const groups = [];
+  const numGroups = Math.ceil(shuffled.length / size);
+
+  for(let i = 0; i < numGroups; i++){
+    groups.push(shuffled.slice(i * size, (i + 1) * size));
+  }
+
+  currentGroups = groups;
+  playGroupSound();
+
+  const container = document.getElementById('groupsContainer');
+  container.innerHTML = groups.map((group, i) => {
+    const color = GROUP_COLORS[i % GROUP_COLORS.length];
+    return `
+      <div class="group-card" style="animation-delay:${i*0.08}s">
+        <div class="group-card-header" style="background:${color}">
+          第 ${i+1} 組（${group.length} 人）
+        </div>
+        <div class="group-card-body">
+          ${group.map(n=>`<li>${n}</li>`).join('')}
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('downloadCsvBtn').style.display = 'inline-flex';
+  showToast(`✅ 已分成 ${numGroups} 組`);
+}
+
+function downloadGroupCSV(){
+  if(currentGroups.length === 0) return;
+  const maxLen = Math.max(...currentGroups.map(g=>g.length));
+  let csv = '﻿'; // BOM for Excel
+  // Header
+  csv += currentGroups.map((_,i)=>`第${i+1}組`).join(',') + '\n';
+  // Rows
+  for(let r = 0; r < maxLen; r++){
+    csv += currentGroups.map(g=> g[r] || '').join(',') + '\n';
+  }
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `分組結果_${new Date().toLocaleDateString('zh-TW').replace(/\//g,'-')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📥 CSV 已下載');
+}
+
+// ══════════════════════════════════════
+//  Toast
+// ══════════════════════════════════════
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
